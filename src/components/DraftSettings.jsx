@@ -19,6 +19,7 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
     const defaultSettings = {
       timePerPick: 90,
       draftOrder: 'random',
+      punishment: 'none',
       numRounds: 16,
       draftStarted: false
     };
@@ -255,6 +256,46 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
                 </p>
               </div>
             )}
+          </div>
+
+          {/* Punishment for running out of time */}
+          <div>
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
+              <Clock className="w-4 h-4" />
+              Punishment for running out of time
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setLocalSettings({...localSettings, punishment: 'none'})}
+                className={`py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.punishment === 'none'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                None
+              </button>
+              <button
+                onClick={() => setLocalSettings({...localSettings, punishment: 'autodraft'})}
+                className={`py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.punishment === 'autodraft'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                Autodraft
+              </button>
+              <button
+                onClick={() => setLocalSettings({...localSettings, punishment: 'mock'})}
+                className={`py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.punishment === 'mock'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                Mock
+              </button>
+            </div>
           </div>
 
           {/* Number of Rounds */}

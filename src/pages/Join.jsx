@@ -33,6 +33,7 @@ export default function Join() {
   const [draftSettings, setDraftSettings] = useState({
     timePerPick: 90,
     draftOrder: 'random',
+    punishment: 'none',
     numRounds: 16,
     draftStarted: false
   });
@@ -609,714 +610,429 @@ export default function Join() {
             </button>
             <button
               onClick={handleCopyLink}
-              className="flex flex-col items-center gap-1 px-2 py-2 bg-orange-50 hover:bg-orange-100 text-orange-600 text-xs font-medium rounded-lg transition-colors"
+              className="flex flex-col items-center gap-1 px-2 py-2 bg-gray-50 hover:bg-gray-100 text-gray-600 text-xs font-medium rounded-lg transition-colors"
             >
               <Link className="w-4 h-4" />
               Link
             </button>
           </div>
-          
-          {/* Request Image Button when not available */}
-          {!draftImage && (
-            <button
-              onClick={handleRequestDraftImage}
-              disabled={imageRequested || !connectionStable}
-              className="w-full mt-2 flex items-center justify-center gap-2 px-3 py-2 bg-gray-50 hover:bg-gray-100 disabled:bg-gray-50 text-gray-600 disabled:text-gray-400 text-xs font-medium rounded-lg transition-colors"
-            >
-              <Camera className="w-3 h-3" />
-              {!connectionStable ? 'Connection Issues' : 
-               (imageRequested ? 'Requesting...' : 'Request Image')}
-            </button>
+          {imageRequested && !imageTimeout && (
+            <div className="mt-2 text-center text-xs text-blue-600 animate-pulse">
+              Generating draft image...
+            </div>
+          )}
+          {imageTimeout && (
+            <div className="mt-2 text-center text-xs text-red-600">
+              Image request timed out. Please try again.
+            </div>
           )}
         </div>
 
-        {/* Team Roster */}
-        <div className="flex-1 overflow-y-auto">
-          {Object.keys(teamByPosition).length === 0 ? (
-            <div className="text-center py-12">
-              <div className="text-4xl mb-3">🏈</div>
-              <p className="text-gray-500">No players drafted</p>
-            </div>
-          ) : isDesktop ? (
-            // Desktop: Column Layout with Vertical Stacking
-            <div className="p-4">
-              <div className="grid grid-cols-2 gap-4 items-start">
-                {(() => {
-                  // Helper function to render a position box
-                  const renderPositionBox = (position) => {
-                    const positionPicks = teamByPosition[position] || [];
-                    
-                    return (
-                      <div 
-                        key={position} 
-                        className="bg-white rounded-lg border border-gray-200 shadow-sm"
-                      >
-                        {/* Position Header */}
-                        <div 
-                          className="px-4 py-3 font-bold text-white text-center rounded-t-lg"
-                          style={{ backgroundColor: myTeamColor }}
-                        >
-                          <h3 className="text-lg">{position === 'DST' ? 'Defense' : position}</h3>
-                          <p className="text-sm opacity-90">{positionPicks.length} selected</p>
-                        </div>
-
-                        {/* Players in this position */}
-                        <div className="p-3">
-                          {positionPicks.length === 0 ? (
-                            <div className="text-center py-2">
-                              <div className="text-lg mb-1">-</div>
-                              <p className="text-xs text-gray-400">No {position} drafted</p>
-                            </div>
-                          ) : (
-                            <div className="space-y-3">
-                              {positionPicks
-                                .sort((a, b) => a.overall - b.overall)
-                                .map(pick => (
-                                  <div 
-                                    key={pick.overall} 
-                                    className="bg-gray-50 rounded-lg p-3"
-                                  >
-                                    {/* Player Image and Info */}
-                                    <div className="flex items-center gap-3 mb-2">
-                                      <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 flex-shrink-0">
-                                        <img
-                                          src={pick.draftedPlayer.headshot || "https://a.espncdn.com/i/headshots/nophoto.png"}
-                                          alt={pick.draftedPlayer.longName}
-                                          className="w-full h-full object-cover"
-                                          onError={(e) => {
-                                            e.currentTarget.src = "https://a.espncdn.com/i/headshots/nophoto.png";
-                                          }}
-                                        />
-                                      </div>
-                                      <div className="flex-1 min-w-0">
-                                        <h4 className="font-bold text-gray-900 text-sm truncate">
-                                          {pick.draftedPlayer.longName}
-                                        </h4>
-                                        <p className="text-xs text-gray-500">{pick.draftedPlayer.team}</p>
-                                      </div>
-                                    </div>
-                                    
-                                    {/* Pick Details */}
-                                    <div className="flex items-center justify-between text-xs">
-                                      <span className="text-gray-500">Pick #{pick.overall}</span>
-                                      <span className="text-gray-500">Round {Math.floor((pick.overall - 1) / draftState.draftOrder.length) + 1}</span>
-                                    </div>
-                                    <div className="text-xs text-gray-400 mt-1">
-                                      ADP: {pick.draftedPlayer.overallADP}
-                                    </div>
-                                  </div>
-                                ))}
-                            </div>
-                          )}
-                        </div>
+        {/* Main Content */}
+        <main className="flex-1 overflow-y-auto p-4">
+          {isDesktop ? (
+            // Desktop: Two-column layout
+            <div className="grid grid-cols-2 gap-4">
+              {Object.entries(teamByPosition).map(([position, picks]) => (
+                <div key={position}>
+                  <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">{position}</h3>
+                  <div className="space-y-2">
+                    {picks.map(({ overall, draftedPlayer }) => (
+                      <div key={overall} className="bg-white p-2 rounded-lg shadow-sm flex items-center justify-between">
+                        <span className="font-medium text-gray-800">{draftedPlayer.longName}</span>
+                        <span className="text-xs text-gray-500">Pick #{overall}</span>
                       </div>
-                    );
-                  };
-
-                  // 2-column layout for all screen sizes
-                  const columns = [
-                    ['WR', 'QB', 'K'],     // Column 1
-                    ['RB', 'TE', 'DST']    // Column 2
-                  ];
-
-                  return (
-                    <>
-                      {columns.map((positions, colIndex) => (
-                        <div key={colIndex} className="space-y-4">
-                          {positions.map(position => (
-                            <div key={position} className="mb-4">
-                              {renderPositionBox(position)}
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </>
-                  );
-                })()}
-              </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
-            // Mobile: Single Column Layout (original)
-            <div className="p-3 space-y-3">
-              {Object.entries(teamByPosition)
-                .sort(([a], [b]) => {
-                  const positionOrder = ['QB', 'RB', 'WR', 'TE', 'K', 'DST'];
-                  return positionOrder.indexOf(a) - positionOrder.indexOf(b);
-                })
-                .map(([position, positionPicks]) => (
-                  <div key={position} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-                    {/* Position Header */}
-                    <div 
-                      className="px-3 py-2 font-semibold text-white text-sm flex items-center justify-between"
-                      style={{ backgroundColor: myTeamColor }}
-                    >
-                      <span>{position === 'DST' ? 'Defense' : position}</span>
-                      <span className="text-xs opacity-80">{positionPicks.length} picked</span>
-                    </div>
-
-                    {/* Players in this position */}
-                    <div className="divide-y divide-gray-100">
-                      {positionPicks
-                        .sort((a, b) => a.overall - b.overall)
-                        .map(pick => (
-                          <div 
-                            key={pick.overall} 
-                            className="flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors"
-                          >
-                            {/* Player Image */}
-                            <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100 flex-shrink-0">
-                              <img
-                                src={pick.draftedPlayer.headshot || "https://a.espncdn.com/i/headshots/nophoto.png"}
-                                alt={pick.draftedPlayer.longName}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.src = "https://a.espncdn.com/i/headshots/nophoto.png";
-                                }}
-                              />
-                            </div>
-
-                            {/* Player Info */}
-                            <div className="flex-1 min-w-0">
-                              <h4 className="font-semibold text-gray-900 text-sm truncate">
-                                {pick.draftedPlayer.longName}
-                              </h4>
-                              <div className="flex items-center gap-2 text-xs text-gray-500">
-                                <span>{pick.draftedPlayer.team}</span>
-                                <span>ADP {pick.draftedPlayer.overallADP}</span>
-                              </div>
-                            </div>
-
-                            {/* Pick Number */}
-                            <div className="text-right flex-shrink-0">
-                              <div 
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs"
-                                style={{ backgroundColor: myTeamColor }}
-                              >
-                                {pick.overall}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                    </div>
+            // Mobile: Single-column layout
+            <div className="space-y-4">
+              {Object.entries(teamByPosition).map(([position, picks]) => (
+                <div key={position}>
+                  <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">{position}</h3>
+                  <div className="space-y-2">
+                    {picks.map(({ overall, draftedPlayer }) => (
+                      <div key={overall} className="bg-white p-2 rounded-lg shadow-sm flex items-center justify-between">
+                        <span className="font-medium text-gray-800">{draftedPlayer.longName}</span>
+                        <span className="text-xs text-gray-500">Pick #{overall}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
+              ))}
             </div>
           )}
-        </div>
+        </main>
 
-        {/* Action Buttons */}
-        <div className="bg-white border-t border-gray-100 p-3">
+        {/* Footer */}
+        <footer className="p-4 border-t border-gray-200">
           <button
             onClick={handleLeave}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-500 to-emerald-500 hover:from-blue-600 hover:to-emerald-600 text-white font-medium rounded-lg shadow-md hover:shadow-lg transition-all duration-300"
+            className="w-full py-3 bg-red-500 hover:bg-red-600 text-white font-semibold rounded-xl transition-colors"
           >
-            <LogOut className="w-4 h-4" />
-            Leave Room
+            Leave Draft
           </button>
-        </div>
+        </footer>
       </div>
     );
   }
 
-  // Draft interface when draft is active
-  if (isDraftActive && joined) {
-    // Determine background color based on turn status
+  // Pre-draft lobby
+  if (!isDraftActive && joined) {
     const myTeamColor = roomState.teamColors[name] || defaultTeamColors[roomState.players.indexOf(name) % defaultTeamColors.length];
-    let screenBg = "bg-gray-50"; // Default: not my turn
     
-    if (isMyTurn) {
-      screenBg = ""; // Will use inline style
-    } else if (isMyNext) {
-      screenBg = "bg-yellow-50";
-    }
-
-    // Detect if desktop (for responsive layout)
-    const isDesktop = window.innerWidth >= 768;
-
     return (
-      <div 
-        className={`h-screen flex flex-col ${screenBg}`}
-        style={isMyTurn ? { backgroundColor: `${myTeamColor}20` } : {}}
-      >
+      <div className="h-screen bg-gradient-to-br from-blue-50 via-white to-emerald-50 flex flex-col">
         {/* Header */}
         <header className="bg-gradient-to-r from-blue-100 to-emerald-100 shadow-sm border-b border-gray-200 px-4 py-3">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-lg font-bold text-gray-900">DraftBox</h1>
-              <p className="text-xs text-gray-500">
-                Round {Math.floor(draftState.currentPick / draftState.draftOrder.length) + 1} • Pick {draftState.currentPick + 1}
+            <div className="flex items-center gap-3">
+              <Tv className="w-6 h-6 text-blue-500" />
+              <div>
+                <h1 className="text-lg font-bold bg-gradient-to-r from-blue-600 to-emerald-600 bg-clip-text text-transparent">
+                  DraftBox
+                </h1>
+                <p className="text-xs text-gray-600 font-medium">
+                  Room Code: <span className="font-bold text-blue-700">{code}</span>
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowSettings(true)}
+                className="p-2 bg-white rounded-full shadow-sm hover:bg-gray-100 transition-colors"
+              >
+                <Settings className="w-5 h-5 text-gray-600" />
+              </button>
+              <button
+                onClick={handleLeave}
+                className="p-2 bg-white rounded-full shadow-sm hover:bg-gray-100 transition-colors"
+              >
+                <LogOut className="w-5 h-5 text-red-500" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 overflow-y-auto p-4">
+          <div className="space-y-4">
+            {/* Player Info */}
+            <div 
+              className="p-4 rounded-xl shadow-lg text-white"
+              style={{ backgroundColor: myTeamColor }}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold">{name}</h2>
+                {isCommissioner && (
+                  <div className="flex items-center gap-1 bg-white/20 px-2 py-1 rounded-full text-xs font-semibold">
+                    <Star className="w-3 h-3" />
+                    Commissioner
+                  </div>
+                )}
+              </div>
+              <p className="text-sm opacity-80">You are in the draft lobby.</p>
+            </div>
+
+            {/* Player List */}
+            <div className="bg-white rounded-xl shadow-md">
+              <div className="p-3 border-b border-gray-100">
+                <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-blue-500" />
+                  General Managers ({roomState.players.length})
+                </h3>
+              </div>
+              <div className="divide-y divide-gray-100">
+                {roomState.players.map((player, index) => (
+                  <div key={index} className="p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: roomState.teamColors[player] || defaultTeamColors[index % defaultTeamColors.length] }}
+                      ></div>
+                      <span className="font-medium text-gray-700">{player}</span>
+                    </div>
+                    {player === roomState.commissioner && (
+                      <Star className="w-4 h-4 text-yellow-400" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </main>
+
+        {/* Footer */}
+        <footer className="p-4 border-t border-gray-200">
+          {canStartDraft && (
+            <button
+              onClick={handleStartDraft}
+              className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl shadow-lg transition-all transform hover:scale-105 flex items-center justify-center gap-2"
+            >
+              <Play className="w-5 h-5" />
+              Start Draft
+            </button>
+          )}
+          {!canStartDraft && (
+            <div className="text-center text-sm text-gray-500">
+              <p>Waiting for the commissioner to start the draft...</p>
+              <p className="text-xs mt-1">({roomState.players.length} of minimum 1 player joined)</p>
+            </div>
+          )}
+        </footer>
+
+        {showSettings && (
+          <DraftSettings
+            settings={draftSettings}
+            onUpdateSettings={handleUpdateSettings}
+            onClose={() => setShowSettings(false)}
+            isCommissioner={isCommissioner}
+            players={roomState.players}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Draft in progress view
+  if (isDraftActive && joined) {
+    const myPicks = draftState.picks.filter(p => p.team === name);
+    const myTeamColor = roomState.teamColors[name] || defaultTeamColors[roomState.players.indexOf(name) % defaultTeamColors.length];
+    const lastTapPlayer = lastTap ? playersData.find(p => p.playerID === lastTap.playerId) : null;
+
+    return (
+      <div className="h-screen bg-gray-50 flex flex-col">
+        {/* Header */}
+        <header 
+          className="p-3 shadow-md transition-colors duration-500"
+          style={{
+            backgroundColor: isMyTurn ? myTeamColor : '#ffffff',
+            color: isMyTurn ? '#ffffff' : '#000000'
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div 
+                className="w-3 h-3 rounded-full"
+                style={{ backgroundColor: isMyTurn ? '#ffffff' : myTeamColor }}
+              ></div>
+              <h1 className="text-lg font-bold">{name}</h1>
+            </div>
+            <div className="text-center">
+              <p className="text-xs font-semibold uppercase tracking-wider">
+                {isMyTurn ? "You're on the clock!" : `Up Now: ${draftState.currentPlayer}`}
+              </p>
+              <p className="text-2xl font-bold">
+                {draftSettings.timePerPick > 0 ? `0:${timeLeft.toString().padStart(2, '0')}` : 'No Limit'}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-sm font-medium text-gray-700">{name}</p>
-              <p className="text-xs text-gray-500">
-                {isMyTurn ? (
-                  <span className="text-green-600 font-bold">🎯 YOUR TURN</span>
-                ) : (
-                  <span>{draftState.currentPlayer}'s turn</span>
-                )}
+              <p className="text-sm font-semibold">
+                Pick {draftState.currentPick + 1}
+              </p>
+              <p className="text-xs">
+                Round {Math.floor(draftState.currentPick / draftState.draftOrder.length) + 1}
               </p>
             </div>
           </div>
         </header>
 
-        {/* Tab Navigation */}
-        <div className="bg-gradient-to-r from-blue-50 to-emerald-50 border-b border-gray-200">
-          <div className="flex">
-            <button
-              onClick={() => setActiveTab("players")}
-              className={`flex-1 py-3 px-4 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "players"
-                  ? "border-blue-500 text-blue-600 bg-blue-50"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <Users className="w-4 h-4" />
-                Players ({filteredPlayers.length})
-              </div>
-            </button>
-            <button
-              onClick={() => setActiveTab("roster")}
-              className={`flex-1 py-3 px-4 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "roster"
-                  ? "border-blue-500 text-blue-600 bg-blue-50"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <UserCheck className="w-4 h-4" />
-                My Team ({myDraftedPlayers.length})
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Page Content */}
-        <div className="flex-1 overflow-hidden">
-          {activeTab === "players" ? (
-            // Players Page
-            <div className="h-full flex flex-col">
-              {/* Search and Filter */}
-              <div className="bg-white border-b border-gray-200 p-4 space-y-3">
-                <div className="relative">
-                  <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Search players..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-gray-500" />
-                  <select
-                    value={positionFilter}
-                    onChange={(e) => setPositionFilter(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                  >
-                    {positions.map(pos => (
-                      <option key={pos} value={pos}>{pos}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Players List */}
-              <div className="flex-1 overflow-y-auto p-4">
-                {isMyTurn && (
-                  <div className="bg-white/70 border border-gray-300/50 rounded-lg p-3 mb-4">
-                    <p className="text-sm text-gray-800 text-center font-medium">
-                      🎯 Double-tap a player to draft them
-                    </p>
-                  </div>
-                )}
-                {isMyNext && !isMyTurn && (
-                  <div className="bg-white/70 border border-gray-300/50 rounded-lg p-3 mb-4">
-                    <p className="text-sm text-gray-800 text-center font-medium">
-                      ⏳ You're up next! Get ready to pick
-                    </p>
-                  </div>
-                )}
-{isDesktop ? (
-                  // Desktop: Multi-column Grid Layout
-                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                    {filteredPlayers.map((player) => {
-                      const isFavorited = favorites.includes(player.playerID);
-                      const isPrimed = lastTap && lastTap.playerId === player.playerID;
-                      
-                      return (
-                        <div
-                          key={player.playerID}
-                          className={`bg-white rounded-lg p-3 border border-gray-200 shadow-sm relative transition-all duration-200 ${
-                            isMyTurn ? "hover:bg-blue-50 hover:border-blue-300 cursor-pointer" : ""
-                          } ${isFavorited ? "ring-2 ring-yellow-400" : ""} ${
-                            isPrimed ? "ring-2 ring-green-400 bg-green-50" : ""
-                          }`}
-                          onClick={() => handlePlayerTap(player)}
-                        >
-                          {/* Star button */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleFavorite(player.playerID);
-                            }}
-                            className="absolute top-2 right-2 p-1 rounded-full hover:bg-gray-100 transition-colors"
-                          >
-                            <Star 
-                              className={`w-4 h-4 ${
-                                isFavorited 
-                                  ? "fill-yellow-400 text-yellow-400" 
-                                  : "text-gray-400 hover:text-yellow-400"
-                              }`} 
-                            />
-                          </button>
-                          
-                          {/* Player Content */}
-                          <div className="space-y-2">
-                            {/* Player Image */}
-                            <div className="flex justify-center">
-                              <img
-                                src={player.headshot || "/default-headshot.png"}
-                                alt={player.longName}
-                                className="w-16 h-16 rounded-full object-cover bg-gray-100"
-                                onError={(e) => {
-                                  e.target.src = "/default-headshot.png";
-                                }}
-                              />
-                            </div>
-                            
-                            {/* Player Info */}
-                            <div className="text-center">
-                              <h3 className={`font-bold text-sm truncate ${isFavorited ? "text-yellow-700" : "text-gray-900"}`}>
-                                {player.longName}
-                              </h3>
-                              <p className="text-xs text-gray-600">
-                                {player.position} {player.team}
-                              </p>
-                              <p className="text-xs text-gray-500 mt-1">
-                                ADP {player.overallADP}
-                              </p>
-                              {isPrimed && isMyTurn && (
-                                <p className="text-xs text-green-600 font-medium mt-1">
-                                  Tap again to draft
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  // Mobile: Single Column Layout (original)
-                  <div className="space-y-2">
-                    {filteredPlayers.map((player) => {
-                      const isFavorited = favorites.includes(player.playerID);
-                      const isPrimed = lastTap && lastTap.playerId === player.playerID;
-                      
-                      return (
-                        <div
-                          key={player.playerID}
-                          className={`bg-white rounded-lg p-3 border border-gray-200 shadow-sm relative transition-all duration-200 ${
-                            isMyTurn ? "hover:bg-blue-50 hover:border-blue-300 cursor-pointer" : ""
-                          } ${isFavorited ? "ring-2 ring-yellow-400" : ""} ${
-                            isPrimed ? "ring-2 ring-green-400 bg-green-50" : ""
-                          }`}
-                          onClick={() => handlePlayerTap(player)}
-                        >
-                          {/* Star button */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleFavorite(player.playerID);
-                            }}
-                            className="absolute top-2 right-2 p-1 rounded-full hover:bg-gray-100 transition-colors"
-                          >
-                            <Star 
-                              className={`w-5 h-5 ${
-                                isFavorited 
-                                  ? "fill-yellow-400 text-yellow-400" 
-                                  : "text-gray-400 hover:text-yellow-400"
-                              }`} 
-                            />
-                          </button>
-                          
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={player.headshot || "/default-headshot.png"}
-                              alt={player.longName}
-                              className="w-12 h-12 rounded-full object-cover bg-gray-100"
-                              onError={(e) => {
-                                e.target.src = "/default-headshot.png";
-                              }}
-                            />
-                            <div className="flex-1">
-                              <div className="flex items-center justify-between pr-6">
-                                <h3 className={`font-bold ${isFavorited ? "text-yellow-700" : "text-gray-900"}`}>
-                                  {player.longName}
-                                </h3>
-                                <span className="text-xs text-gray-500">ADP {player.overallADP}</span>
-                              </div>
-                              <p className="text-sm text-gray-600">
-                                {player.position} {player.team}
-                              </p>
-                              {isPrimed && isMyTurn && (
-                                <p className="text-xs text-green-600 font-medium mt-1">
-                                  Tap again to draft
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Turn Status */}
-              {!isMyTurn && (
-                <div className="bg-yellow-50 border-t border-yellow-200 p-4">
-                  <div className="text-center">
-                    <p className="text-sm font-medium text-yellow-800">
-                      Waiting for {draftState.currentPlayer} to pick...
-                    </p>
-                  </div>
-                </div>
-              )}
+        {/* Main Content */}
+        <main className="flex-1 overflow-hidden">
+          <div className="h-full flex flex-col">
+            {/* Tabs */}
+            <div className="flex-shrink-0 grid grid-cols-3 bg-gray-100">
+              <button
+                onClick={() => setActiveTab("players")}
+                className={`py-3 text-sm font-bold ${activeTab === "players" ? "bg-blue-500 text-white" : "text-gray-600"}`}
+              >
+                Players
+              </button>
+              <button
+                onClick={() => setActiveTab("myTeam")}
+                className={`py-3 text-sm font-bold ${activeTab === "myTeam" ? "bg-blue-500 text-white" : "text-gray-600"}`}
+              >
+                My Team ({myPicks.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("allPicks")}
+                className={`py-3 text-sm font-bold ${activeTab === "allPicks" ? "bg-blue-500 text-white" : "text-gray-600"}`}
+              >
+                All Picks
+              </button>
             </div>
-          ) : (
-            // My Team Page
-            <div className="h-full flex flex-col">
-              <div className="flex-1 overflow-y-auto p-4">
-                {myDraftedPlayers.length === 0 ? (
-                  <div className="text-center py-8">
-                    <UserCheck className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                    <p className="text-gray-500 font-medium">No players drafted yet</p>
-                    <p className="text-sm text-gray-400">Your picks will appear here</p>
+
+            {/* Player List */}
+            {activeTab === 'players' && (
+              <div className="flex-1 flex flex-col overflow-hidden">
+                {/* Search and Filter */}
+                <div className="p-2 bg-white border-b border-gray-200">
+                  <div className="flex gap-2">
+                    <div className="flex-1 relative">
+                      <Search className="w-4 h-4 text-gray-400 absolute top-1/2 left-3 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search players..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full bg-gray-100 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div className="relative">
+                      <Filter className="w-4 h-4 text-gray-400 absolute top-1/2 left-3 -translate-y-1/2" />
+                      <select
+                        value={positionFilter}
+                        onChange={(e) => setPositionFilter(e.target.value)}
+                        className="bg-gray-100 rounded-lg pl-9 pr-3 py-2 text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        {positions.map(pos => <option key={pos} value={pos}>{pos}</option>)}
+                      </select>
+                    </div>
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    {myDraftedPlayers.map((pick, index) => (
-                      <div key={index} className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={pick.draftedPlayer.headshot || "/default-headshot.png"}
-                            alt={pick.draftedPlayer.longName}
-                            className="w-14 h-14 rounded-full object-cover bg-gray-100"
-                            onError={(e) => {
-                              e.target.src = "/default-headshot.png";
-                            }}
-                          />
-                          <div className="flex-1">
-                            <div className="flex items-center justify-between">
-                              <h3 className="font-bold text-gray-900">{pick.draftedPlayer.longName}</h3>
-                              <span className="text-xs font-bold text-blue-600">#{pick.overall}</span>
+                </div>
+                
+                {/* Player Table */}
+                <div className="flex-1 overflow-y-auto">
+                  <table className="min-w-full divide-y divide-gray-100">
+                    <thead className="bg-gray-50 sticky top-0">
+                      <tr>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Player</th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pos</th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Team</th>
+                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">ADP</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-100">
+                      {filteredPlayers.map(player => (
+                        <tr 
+                          key={player.playerID} 
+                          onClick={() => handlePlayerTap(player)}
+                          className={`transition-colors ${
+                            isMyTurn ? 'cursor-pointer hover:bg-blue-50' : ''
+                          } ${
+                            lastTap && lastTap.playerId === player.playerID ? 'bg-green-100' : ''
+                          }`}
+                        >
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <button onClick={(e) => { e.stopPropagation(); toggleFavorite(player.playerID); }}>
+                                <Star className={`w-4 h-4 transition-colors ${favorites.includes(player.playerID) ? 'text-yellow-400 fill-current' : 'text-gray-300'}`} />
+                              </button>
+                              <div className="text-sm font-medium text-gray-900">{player.longName}</div>
                             </div>
-                            <p className="text-sm text-gray-600">
-                              {pick.draftedPlayer.position} {pick.draftedPlayer.team}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              Round {Math.floor((pick.overall - 1) / draftState.draftOrder.length) + 1} • ADP {pick.draftedPlayer.overallADP}
-                            </p>
-                          </div>
-                        </div>
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500">{player.position}</td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500">{player.team}</td>
+                          <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500 text-right">{player.overallADP}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* My Team */}
+            {activeTab === 'myTeam' && (
+              <div className="flex-1 overflow-y-auto p-3">
+                <div className="space-y-2">
+                  {myPicks.sort((a, b) => a.overall - b.overall).map(pick => (
+                    <div key={pick.overall} className="bg-white p-3 rounded-lg shadow-sm flex items-center justify-between">
+                      <div>
+                        <p className="font-bold text-gray-800">{pick.draftedPlayer.longName}</p>
+                        <p className="text-xs text-gray-500">{pick.draftedPlayer.position} - {pick.draftedPlayer.team}</p>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              
-              {/* Roster Summary */}
-              <div className="bg-white border-t border-gray-200 p-4">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-gray-700">
-                    {myDraftedPlayers.length} of {draftSettings.numRounds} picks made
-                  </p>
-                  <div className="mt-2 bg-gray-200 rounded-full h-2">
-                    <div
-                      className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${(myDraftedPlayers.length / draftSettings.numRounds) * 100}%` }}
-                    ></div>
-                  </div>
+                      <div className="text-right">
+                        <p className="text-sm font-medium text-gray-600">Pick {pick.overall}</p>
+                        <p className="text-xs text-gray-400">Round {Math.floor((pick.overall - 1) / draftState.draftOrder.length) + 1}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+
+            {/* All Picks */}
+            {activeTab === 'allPicks' && (
+              <div className="flex-1 overflow-y-auto p-3">
+                <div className="space-y-2">
+                  {draftState.picks.slice().reverse().map(pick => (
+                    <div 
+                      key={pick.overall} 
+                      className="p-3 rounded-lg shadow-sm flex items-center gap-3"
+                      style={{ backgroundColor: `${roomState.teamColors[pick.team] || '#cccccc'}20` }}
+                    >
+                      <div 
+                        className="w-2 h-10 rounded-full"
+                        style={{ backgroundColor: roomState.teamColors[pick.team] || '#cccccc' }}
+                      ></div>
+                      <div className="flex-1">
+                        <p className="text-xs text-gray-500">
+                          <span className="font-bold">{pick.team}</span> - Pick {pick.overall}
+                        </p>
+                        <p className="font-bold text-gray-800">{pick.draftedPlayer.longName}</p>
+                        <p className="text-xs text-gray-500">{pick.draftedPlayer.position} - {pick.draftedPlayer.team}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+        
+        {/* Double tap to draft banner */}
+        {lastTapPlayer && (
+          <div className="absolute bottom-0 left-0 right-0 bg-green-500 text-white text-center p-3 animate-pulse">
+            Tap again to draft {lastTapPlayer.longName}
+          </div>
+        )}
       </div>
     );
   }
 
-  // Original join interface when draft is not active
+  // Initial join screen
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-emerald-50 flex flex-col">
-      {/* Header with Title */}
-      <header className="flex-shrink-0 p-6 pb-4 bg-gradient-to-r from-blue-100 to-emerald-100">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              <Tv className="w-8 h-8 text-blue-500" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-emerald-600 bg-clip-text text-transparent">
-                DraftBox
-              </h1>
-              <p className="text-sm text-gray-600 font-medium">
-                Join a live draft room
-              </p>
-            </div>
-          </div>
+    <div className="h-screen bg-gradient-to-br from-blue-100 via-white to-emerald-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-8">
+        <div className="text-center mb-6">
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-emerald-600 bg-clip-text text-transparent">
+            DraftBox
+          </h1>
+          <p className="text-gray-500 mt-1">Join a fantasy draft</p>
         </div>
-      </header>
 
-      {/* Main Join Form Card */}
-      <main className="flex-1 flex items-center justify-center px-6 pb-12">
-        <div className="bg-white border border-gray-200 rounded-3xl shadow-2xl max-w-md w-full p-8 space-y-6 text-center">
-          <h2 className="text-2xl font-extrabold text-blue-600">
-            Join a Draft Room
-          </h2>
-
-          {!joined ? (
-            <div className="space-y-4">
-              {!urlCode && (
-                <input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="Room code"
-                  maxLength="4"
-                  className="w-full px-4 py-3 border rounded-xl text-center text-lg font-bold tracking-widest uppercase border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                />
-              )}
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                className="w-full px-4 py-3 border rounded-xl text-center text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-              />
-              <button
-                onClick={handleJoin}
-                disabled={!code || !name}
-                className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-emerald-500 hover:from-blue-600 hover:to-emerald-600 text-white font-bold rounded-xl shadow-md hover:shadow-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <LogIn className="w-5 h-5" />
-                Join Room
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <p className="text-lg font-medium text-gray-700">
-                Joined as <span className="font-bold text-blue-600">{name}</span>
-              </p>
-              
-              <p className="text-sm text-gray-500">
-                Room Code: <span className="font-mono bg-gray-100 px-2 py-1 rounded">{code}</span>
-              </p>
-
-              {/* Room Info */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Players in room:</span>
-                  <span className="font-bold text-blue-600">{roomState.players.length}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Draft settings:</span>
-                  <span className="font-bold text-gray-800">
-                    {draftSettings.timePerPick === 0 ? 'No limit' : `${draftSettings.timePerPick}s`} • {draftSettings.numRounds} rounds
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Your pick position:</span>
-                  <span className="font-bold text-blue-600">
-                    #{(() => {
-                      if (draftSettings.draftOrder === 'manual' && draftSettings.manualDraftOrder) {
-                        const manualIndex = draftSettings.manualDraftOrder.indexOf(name);
-                        return manualIndex !== -1 ? manualIndex + 1 : "?";
-                      } else if (draftSettings.draftOrder === 'random') {
-                        return "?";
-                      } else {
-                        // Default to join order
-                        const joinIndex = roomState.players.indexOf(name);
-                        return joinIndex !== -1 ? joinIndex + 1 : "?";
-                      }
-                    })()}
-                  </span>
-                </div>
-              </div>
-
-              {/* Team Color Selector */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Your team color:</span>
-                  <div 
-                    className="w-6 h-6 rounded-full border-2 border-gray-300"
-                    style={{ backgroundColor: roomState.teamColors[name] || defaultTeamColors[roomState.players.indexOf(name) % defaultTeamColors.length] }}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2 justify-center">
-                  {defaultTeamColors.map((color, colorIdx) => (
-                    <button
-                      key={colorIdx}
-                      onClick={() => handleTeamColorChange(name, color)}
-                      className={`w-8 h-8 rounded-full border-2 transition-all duration-200 hover:scale-110 ${
-                        (roomState.teamColors[name] || defaultTeamColors[roomState.players.indexOf(name) % defaultTeamColors.length]) === color 
-                          ? 'border-gray-800 scale-110' 
-                          : 'border-gray-300'
-                      }`}
-                      style={{ backgroundColor: color }}
-                      title={`Select team color`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-3">
-                {canStartDraft && (
-                  <button
-                    onClick={handleStartDraft}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl shadow-md hover:shadow-xl transition-all duration-300"
-                  >
-                    <Play className="w-5 h-5" />
-                    Start Draft
-                  </button>
-                )}
-
-                {isCommissioner && (
-                  <button
-                    onClick={() => setShowSettings(true)}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-xl shadow-md hover:shadow-xl transition-all duration-300"
-                  >
-                    <Settings className="w-5 h-5" />
-                    Draft Settings
-                  </button>
-                )}
-                
-                <button
-                  onClick={handleLeave}
-                  className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl shadow-md hover:shadow-xl transition-all duration-300"
-                >
-                  <LogOut className="w-5 h-5" />
-                  Leave Room
-                </button>
-              </div>
-            </div>
-          )}
+        <div className="space-y-4">
+          <input
+            type="text"
+            placeholder="Your Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full px-4 py-3 bg-gray-100 rounded-xl text-lg text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <input
+            type="text"
+            placeholder="Room Code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            className="w-full px-4 py-3 bg-gray-100 rounded-xl text-lg text-center tracking-widest font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
         </div>
-      </main>
 
-      {/* Settings Modal */}
-      {showSettings && (
-        <DraftSettings
-          settings={draftSettings}
-          onUpdateSettings={handleUpdateSettings}
-          onClose={() => setShowSettings(false)}
-          isCommissioner={isCommissioner}
-          players={roomState.players}
-        />
-      )}
+        <div className="mt-8">
+          <button
+            onClick={handleJoin}
+            disabled={!name || !code}
+            className="w-full py-4 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl shadow-lg disabled:bg-gray-300 disabled:shadow-none transition-all transform hover:scale-105 flex items-center justify-center gap-2"
+          >
+            <LogIn className="w-5 h-5" />
+            Join Room
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

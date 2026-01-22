@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import PlayerSticker from "./PlayerSticker";
 import SplashScreen from "./SplashScreen";
 import chimeSound from "../assets/chime.mp3";
+import failSound1 from "../assets/bad/Fail Sound Effect.mp3";
+import failSound2 from "../assets/bad/Fail! (sound effect).mp3";
+import failSound3 from "../assets/bad/How many times do we have to teach you this lesson old man green screen.mp3";
+import failSound4 from "../assets/bad/Oh Brother, this guy stinks!.mp3";
+
+const badSounds = [failSound1, failSound2, failSound3, failSound4];
 
 const defaultTeamColors = [
   '#3B82F6', // Blue
@@ -21,7 +27,7 @@ const defaultTeamColors = [
 
 const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => {
   const { draftOrder, picks, currentPick, currentPlayer, started, finished } = draftState;
-  const { numRounds, timePerPick } = draftSettings;
+  const { numRounds, timePerPick, punishment } = draftSettings;
   const scrollContainerRef = useRef(null);
   const currentPickRef = useRef(null);
   const [timeLeft, setTimeLeft] = useState(timePerPick === 0 ? 0 : (timePerPick || 90));
@@ -30,19 +36,38 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
   const [showSplash, setShowSplash] = useState(false);
   const [lastPickCount, setLastPickCount] = useState(0);
   const audioRef = useRef(null);
+  const badAudioRef = useRef(null);
+  const [isMockPunishmentActive, setIsMockPunishmentActive] = useState(false);
+
 
   // Initialize audio
   useEffect(() => {
     audioRef.current = new Audio(chimeSound);
     audioRef.current.preload = 'auto';
+
+    badAudioRef.current = new Audio();
+    badAudioRef.current.preload = 'auto';
     
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
       }
+      if (badAudioRef.current) {
+        badAudioRef.current.pause();
+        badAudioRef.current = null;
+      }
     };
   }, []);
+
+  const playBadSound = () => {
+    if (badAudioRef.current) {
+      const randomSound = badSounds[Math.floor(Math.random() * badSounds.length)];
+      badAudioRef.current.src = randomSound;
+      badAudioRef.current.currentTime = 0;
+      badAudioRef.current.play().catch(console.error);
+    }
+  };
 
   // Detect new picks and show splash screen
   useEffect(() => {
@@ -116,7 +141,15 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
       const timer = setInterval(() => {
         setTimeLeft(prev => {
           if (prev <= 1) {
-            return timePerPick; // Reset when time runs out
+            // Time's up!
+            if (punishment === 'autodraft') {
+              playBadSound();
+              // The parent component should handle the autodraft logic
+            } else if (punishment === 'mock') {
+              playBadSound();
+              setIsMockPunishmentActive(true);
+            }
+            return timePerPick; // Reset timer
           }
           return prev - 1;
         });
@@ -126,7 +159,25 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
     } else if (timePerPick === 0) {
       setTimeLeft(0); // Set to 0 for no limit
     }
-  }, [currentPick, started, finished, currentPlayer, timePerPick, isTimerPaused]);
+  }, [currentPick, started, finished, currentPlayer, timePerPick, isTimerPaused, punishment]);
+
+  // Effect for mock punishment (plays sound every 10s)
+  useEffect(() => {
+    if (isMockPunishmentActive) {
+      const mockTimer = setInterval(() => {
+        playBadSound();
+      }, 10000); // Every 10 seconds
+
+      return () => clearInterval(mockTimer);
+    }
+  }, [isMockPunishmentActive]);
+
+  // When a new pick is made, turn off the mock punishment
+  useEffect(() => {
+    if (picks.length > lastPickCount) {
+      setIsMockPunishmentActive(false);
+    }
+  }, [picks.length, lastPickCount]);
 
   // Create a grid structure with proper visual snake draft pattern
   const createDraftGrid = () => {
