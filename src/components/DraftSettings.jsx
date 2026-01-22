@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, Clock, Shuffle, RotateCcw, X, GripVertical } from "lucide-react";
+import { Settings, Clock, Shuffle, RotateCcw, X, GripVertical, AlertCircle } from "lucide-react";
 
 const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, players = [] }) => {
   const [localSettings, setLocalSettings] = useState(settings);
@@ -20,7 +20,8 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
       timePerPick: 90,
       draftOrder: 'random',
       numRounds: 16,
-      draftStarted: false
+      draftStarted: false,
+      punishmentMode: 'none'
     };
     setLocalSettings(defaultSettings);
   };
@@ -109,6 +110,14 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
                 Number of Rounds
               </span>
               <span className="font-bold">{settings.numRounds}</span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <span className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                Timer Punishment
+              </span>
+              <span className="font-bold capitalize">{settings.punishmentMode || 'None'}</span>
             </div>
           </div>
 
@@ -289,6 +298,37 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
             />
             <div className="text-center text-sm text-gray-500 mt-1">
               {localSettings.numRounds} rounds
+            </div>
+          </div>
+
+          {/* Punishment Mode */}
+          <div>
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
+              <AlertCircle className="w-4 h-4" />
+              Timer Punishment
+            </label>
+            <div className="space-y-2">
+              {[
+                { value: 'none', label: 'None', desc: 'No punishment when timer runs out' },
+                { value: 'autodraft', label: 'Auto-draft', desc: 'Plays bad sound and auto-drafts worst player' },
+                { value: 'mock', label: 'Mock Mode', desc: 'Bad sound plays every 10 seconds until pick made' }
+              ].map(option => (
+                <label key={option.value} className="flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all hover:bg-gray-50"
+                       style={{ borderColor: localSettings.punishmentMode === option.value ? '#3b82f6' : '#e5e7eb' }}>
+                  <input
+                    type="radio"
+                    name="punishmentMode"
+                    value={option.value}
+                    checked={localSettings.punishmentMode === option.value}
+                    onChange={(e) => setLocalSettings({...localSettings, punishmentMode: e.target.value})}
+                    className="text-blue-500"
+                  />
+                  <div className="flex-1">
+                    <div className="font-medium text-gray-800">{option.label}</div>
+                    <div className="text-xs text-gray-500">{option.desc}</div>
+                  </div>
+                </label>
+              ))}
             </div>
           </div>
         </div>

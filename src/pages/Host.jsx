@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
-import { Users, Tv, Power, PartyPopper, Crown, Clock, Shuffle, RotateCcw } from "lucide-react";
+import { Users, Tv, Power, PartyPopper, Crown, Clock, Shuffle, RotateCcw, AlertCircle } from "lucide-react";
 import DraftBoard from "../components/DraftBoard";
 import DraftCompleted from "../components/DraftCompleted";
 
@@ -44,7 +44,8 @@ export default function Host() {
     timePerPick: 90,
     draftOrder: 'random',
     numRounds: 16,
-    draftStarted: false
+    draftStarted: false,
+    punishmentMode: 'none'
   });
   const [draftState, setDraftState] = useState({
     started: false,
@@ -202,6 +203,10 @@ export default function Host() {
               <div className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 shadow-sm border border-gray-200">
                 <RotateCcw className="w-4 h-4 text-purple-500" />
                 <span className="font-medium text-gray-700">{draftSettings.numRounds} rounds</span>
+              </div>
+              <div className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 shadow-sm border border-gray-200">
+                <AlertCircle className="w-4 h-4 text-orange-500" />
+                <span className="font-medium text-gray-700 capitalize">{draftSettings.punishmentMode || 'none'} punishment</span>
               </div>
             </div>
           </div>

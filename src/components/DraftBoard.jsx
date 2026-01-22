@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import PlayerSticker from "./PlayerSticker";
 import SplashScreen from "./SplashScreen";
 import chimeSound from "../assets/chime.mp3";
+import badSound1 from "../assets/bad/Fail Sound Effect.mp3";
+import badSound2 from "../assets/bad/Fail! (sound effect).mp3";
+import badSound3 from "../assets/bad/How many times do we have to teach you this lesson old man green screen.mp3";
+import badSound4 from "../assets/bad/Oh Brother, this guy stinks!.mp3";
 
 const defaultTeamColors = [
   '#3B82F6', // Blue
@@ -21,7 +25,7 @@ const defaultTeamColors = [
 
 const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => {
   const { draftOrder, picks, currentPick, currentPlayer, started, finished } = draftState;
-  const { numRounds, timePerPick } = draftSettings;
+  const { numRounds, timePerPick, punishmentMode } = draftSettings;
   const scrollContainerRef = useRef(null);
   const currentPickRef = useRef(null);
   const [timeLeft, setTimeLeft] = useState(timePerPick === 0 ? 0 : (timePerPick || 90));
@@ -30,6 +34,9 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
   const [showSplash, setShowSplash] = useState(false);
   const [lastPickCount, setLastPickCount] = useState(0);
   const audioRef = useRef(null);
+  const badAudioRef = useRef(null);
+  const [mockTimer, setMockTimer] = useState(null);
+  const badSounds = [badSound1, badSound2, badSound3, badSound4];
 
   // Initialize audio
   useEffect(() => {
@@ -41,11 +48,55 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
         audioRef.current.pause();
         audioRef.current = null;
       }
+      if (badAudioRef.current) {
+        badAudioRef.current.pause();
+        badAudioRef.current = null;
+      }
+      if (mockTimer) {
+        clearInterval(mockTimer);
+      }
     };
   }, []);
 
+  // Play random bad sound
+  const playBadSound = () => {
+    const randomSound = badSounds[Math.floor(Math.random() * badSounds.length)];
+    if (badAudioRef.current) {
+      badAudioRef.current.pause();
+    }
+    badAudioRef.current = new Audio(randomSound);
+    badAudioRef.current.play().catch(e => console.log('Error playing bad sound:', e));
+  };
+
+  // Handle timer expiration based on punishment mode
+  const handleTimerExpired = () => {
+    if (punishmentMode === 'none') return;
+    
+    if (punishmentMode === 'autodraft') {
+      playBadSound();
+      // Here you could trigger auto-draft logic
+      console.log('Auto-draft punishment triggered');
+    } else if (punishmentMode === 'mock') {
+      playBadSound();
+      // Start mock timer - play bad sound every 10 seconds
+      if (mockTimer) clearInterval(mockTimer);
+      const newMockTimer = setInterval(() => {
+        playBadSound();
+      }, 10000);
+      setMockTimer(newMockTimer);
+    }
+  };
+
   // Detect new picks and show splash screen
   useEffect(() => {
+    // Clear mock timer when a new pick is made
+    if (picks.length > lastPickCount) {
+      if (mockTimer) {
+        clearInterval(mockTimer);
+        setMockTimer(null);
+      }
+    }
+    
     // Only trigger splash if we have a previous pick count (meaning we've initialized)
     // OR if this is the first pick after starting with 0 picks
     if (picks.length > lastPickCount && (lastPickCount > 0 || (lastPickCount === 0 && picks.length === 1))) {
@@ -116,7 +167,9 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
       const timer = setInterval(() => {
         setTimeLeft(prev => {
           if (prev <= 1) {
-            return timePerPick; // Reset when time runs out
+            // Timer ran out - handle punishment
+            handleTimerExpired();
+            return timePerPick; // Reset timer
           }
           return prev - 1;
         });
@@ -126,7 +179,7 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
     } else if (timePerPick === 0) {
       setTimeLeft(0); // Set to 0 for no limit
     }
-  }, [currentPick, started, finished, currentPlayer, timePerPick, isTimerPaused]);
+  }, [currentPick, started, finished, currentPlayer, timePerPick, isTimerPaused, punishmentMode]);
 
   // Create a grid structure with proper visual snake draft pattern
   const createDraftGrid = () => {
@@ -332,16 +385,25 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
 
               {/* Countdown timer - Made much more prominent */}
               <div className={`flex items-center gap-3 px-4 py-2 rounded-lg border-2 ${
-                timePerPick === 0 ? 'bg-blue-50 border-blue-500' : (timeLeft <= 10 ? 'bg-red-50 border-red-500' : 'bg-white border-gray-300')
+                timePerPick === 0 ? 'bg-blue-50 border-blue-500' : 
+                mockTimer ? 'bg-orange-50 border-orange-500' :
+                (timeLeft <= 10 ? 'bg-red-50 border-red-500' : 'bg-white border-gray-300')
               }`}>
                 <Timer className={`w-6 h-6 ${
-                  timePerPick === 0 ? 'text-blue-600' : (timeLeft <= 10 ? 'text-red-600' : 'text-gray-600')
+                  timePerPick === 0 ? 'text-blue-600' : 
+                  mockTimer ? 'text-orange-600' :
+                  (timeLeft <= 10 ? 'text-red-600' : 'text-gray-600')
                 }`} />
                 <span className={`font-bold text-2xl italic ${
-                  timePerPick === 0 ? 'text-blue-600' : (timeLeft <= 10 ? 'text-red-600 animate-pulse' : 'text-gray-800')
+                  timePerPick === 0 ? 'text-blue-600' : 
+                  mockTimer ? 'text-orange-600 animate-pulse' :
+                  (timeLeft <= 10 ? 'text-red-600 animate-pulse' : 'text-gray-800')
                 }`}>
                   {timePerPick === 0 ? 'No Limit' : `${Math.floor(timeLeft / 60)}:${(timeLeft % 60).toString().padStart(2, '0')}`}
                 </span>
+                {mockTimer && (
+                  <span className="text-xs text-orange-600 font-medium">MOCK MODE</span>
+                )}
               </div>
             </div>
           </div>
