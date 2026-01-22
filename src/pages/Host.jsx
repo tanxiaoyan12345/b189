@@ -44,7 +44,8 @@ export default function Host() {
     timePerPick: 90,
     draftOrder: 'random',
     numRounds: 16,
-    draftStarted: false
+    draftStarted: false,
+    punishmentOption: 'none'
   });
   const [draftState, setDraftState] = useState({
     started: false,
@@ -115,7 +116,8 @@ export default function Host() {
         timePerPick: 90,
         draftOrder: 'random',
         numRounds: 16,
-        draftStarted: false
+        draftStarted: false,
+        punishmentOption: 'none'
       });
       setDraftState(draftState || {
         started: false,
