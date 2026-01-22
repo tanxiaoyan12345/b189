@@ -56,6 +56,7 @@ export default function Host() {
   });
   const [teamColors, setTeamColors] = useState({});
   const [isBlinking, setIsBlinking] = useState(false);
+  const [lastPickTimestamp, setLastPickTimestamp] = useState(Date.now());
 
   const handleEndDraft = () => {
     if (roomCode) {
@@ -66,6 +67,41 @@ export default function Host() {
     setPlayers([]);
     setCommissioner(null);
   };
+
+  const handleUpdateDraftSettings = (newSettings) => {
+    if (roomCode) {
+      socket.emit("update_settings", { code: roomCode, settings: newSettings });
+    }
+  };
+
+  // Autodraft timer
+  useEffect(() => {
+    if (draftState.started && !draftState.finished && draftSettings.timePerPick > 0 && draftSettings.punishment === 'autodraft') {
+      const timeSinceLastPick = Date.now() - lastPickTimestamp;
+      const timeRemaining = (draftSettings.timePerPick * 1000) - timeSinceLastPick;
+
+      if (timeRemaining <= 0) {
+        // Time's up, autodraft
+        socket.emit("draft_pick", { code: roomCode, player: null });
+        setLastPickTimestamp(Date.now()); // Reset timestamp
+      } else {
+        const timer = setTimeout(() => {
+          // Time's up, autodraft
+          socket.emit("draft_pick", { code: roomCode, player: null });
+          setLastPickTimestamp(Date.now()); // Reset timestamp
+        }, timeRemaining);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [draftState, draftSettings, lastPickTimestamp, roomCode]);
+
+  // Update timestamp on new pick
+  useEffect(() => {
+    if (draftState.picks.length > 0) {
+      setLastPickTimestamp(Date.now());
+    }
+  }, [draftState.picks.length]);
+
 
   const handleImageGenerated = (imageDataUrl) => {
     if (!imageDataUrl) {
