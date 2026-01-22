@@ -20,7 +20,8 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
       timePerPick: 90,
       draftOrder: 'random',
       numRounds: 16,
-      draftStarted: false
+      draftStarted: false,
+      punishmentOption: 'none'
     };
     setLocalSettings(defaultSettings);
   };
@@ -109,6 +110,14 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
                 Number of Rounds
               </span>
               <span className="font-bold">{settings.numRounds}</span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <span className="flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Timeout Punishment
+              </span>
+              <span className="font-bold capitalize">{settings.punishmentOption || 'none'}</span>
             </div>
           </div>
 
@@ -289,6 +298,46 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
             />
             <div className="text-center text-sm text-gray-500 mt-1">
               {localSettings.numRounds} rounds
+            </div>
+          </div>
+
+          {/* Punishment Options */}
+          <div>
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
+              <Clock className="w-4 h-4" />
+              Timeout Punishment
+            </label>
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                onClick={() => setLocalSettings({...localSettings, punishmentOption: 'none'})}
+                className={`py-3 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.punishmentOption === 'none'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                No Punishment
+              </button>
+              <button
+                onClick={() => setLocalSettings({...localSettings, punishmentOption: 'autodraft'})}
+                className={`py-3 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.punishmentOption === 'autodraft'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                Autodraft (Plays bad sound instead of normal chime)
+              </button>
+              <button
+                onClick={() => setLocalSettings({...localSettings, punishmentOption: 'mock'})}
+                className={`py-3 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.punishmentOption === 'mock'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                Mock (Plays bad sound every 10 seconds until pick)
+              </button>
             </div>
           </div>
         </div>
