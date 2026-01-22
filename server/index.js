@@ -16,7 +16,8 @@ const defaultDraftSettings = {
   draftOrder: 'random', // 'random' or 'manual'
   numRounds: 16,
   draftStarted: false,
-  manualDraftOrder: [] // Array of player names in desired order
+  manualDraftOrder: [], // Array of player names in desired order
+  timeoutPunishment: 'none' // 'none', 'autodraft', 'mock'
 };
 
 // Default team colors palette
@@ -96,6 +97,78 @@ const emitRoomState = (code) => {
   }
 };
 
+// Helper function to handle player timeout
+const handlePlayerTimeout = (code) => {
+  const room = rooms[code];
+  if (!room || !room.draftState.started || room.draftState.finished) {
+    return;
+  }
+
+  const currentPlayer = room.draftState.currentPlayer;
+  if (!currentPlayer) {
+    return;
+  }
+
+  // Check if timeout punishment is enabled
+  const timeoutPunishment = room.draftSettings.timeoutPunishment || 'none';
+  
+  if (timeoutPunishment === 'autodraft') {
+    // For autodraft, we skip the player's pick and move to the next player
+    // This simulates the player having their pick made for them (but not really choosing)
+    console.log(`Player ${currentPlayer} timed out, applying autodraft punishment - skipping pick`);
+    
+    // Advance to the next player without making a pick for the timed-out player
+    advanceToNextPlayer(code);
+  } else if (timeoutPunishment === 'mock') {
+    // For mock punishment, we notify clients to play the sound
+    // The actual sound playing happens on the client side
+    console.log(`Player ${currentPlayer} timed out, applying mock punishment`);
+    io.to(code).emit("player_timeout", { player: currentPlayer, punishment: 'mock' });
+  }
+  // For 'none', we just continue without punishment (the client-side timer just resets)
+};
+
+// Helper function to advance to the next player after timeout
+const advanceToNextPlayer = (code) => {
+  const room = rooms[code];
+  if (!room) return;
+
+  // Clear any existing timeout
+  if (room.turnTimeoutId) {
+    clearTimeout(room.turnTimeoutId);
+    room.turnTimeoutId = null;
+  }
+
+  // Calculate next player based on current pick and draft order
+  const totalPicks = room.draftState.draftOrder.length * room.draftSettings.numRounds;
+  
+  if (room.draftState.currentPick >= totalPicks - 1) {
+    // Draft is finished
+    room.draftState.finished = true;
+    room.draftState.currentPlayer = null;
+  } else {
+    // Move to next pick
+    room.draftState.currentPick++;
+    
+    // Set next player
+    room.draftState.currentPlayer = getCurrentPicker(
+      room.draftState.draftOrder, 
+      room.draftState.currentPick, 
+      room.draftSettings.numRounds
+    );
+  }
+
+  // Set a new timeout for the next player if the draft isn't finished
+  if (room.draftState.currentPlayer && room.draftSettings.timePerPick > 0) {
+    room.turnStartTime = Date.now();
+    room.turnTimeoutId = setTimeout(() => {
+      handlePlayerTimeout(code);
+    }, room.draftSettings.timePerPick * 1000);
+  }
+
+  emitRoomState(code);
+};
+
 io.on("connection", (socket) => {
   socket.on("create_room", () => {
     const code = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -112,7 +185,9 @@ io.on("connection", (socket) => {
         picks: [], // Array of {round, pick, team, playerName, draftedPlayer}
         currentPlayer: null
       },
-      teamColors: {} // Player name -> color mapping
+      teamColors: {}, // Player name -> color mapping
+      turnStartTime: null, // Timestamp when current player's turn started
+      turnTimeoutId: null // Timeout ID for current turn
     };
     socket.join(code);
     socket.emit("room_created", { code });
@@ -282,6 +357,14 @@ io.on("connection", (socket) => {
     // Update settings to mark draft as started
     room.draftSettings.draftStarted = true;
 
+    // Set up timeout for the first player if time limit is set
+    if (room.draftSettings.timePerPick > 0) {
+      room.turnStartTime = Date.now();
+      room.turnTimeoutId = setTimeout(() => {
+        handlePlayerTimeout(code);
+      }, room.draftSettings.timePerPick * 1000);
+    }
+
     emitRoomState(code);
   });
 
@@ -346,6 +429,20 @@ io.on("connection", (socket) => {
       );
     }
 
+    // Clear the timeout for the current player
+    if (room.turnTimeoutId) {
+      clearTimeout(room.turnTimeoutId);
+      room.turnTimeoutId = null;
+    }
+
+    // Set up timeout for the next player if draft isn't finished
+    if (room.draftState.currentPlayer && room.draftSettings.timePerPick > 0 && !room.draftState.finished) {
+      room.turnStartTime = Date.now();
+      room.turnTimeoutId = setTimeout(() => {
+        handlePlayerTimeout(code);
+      }, room.draftSettings.timePerPick * 1000);
+    }
+
     emitRoomState(code);
   });
 
@@ -363,12 +460,29 @@ io.on("connection", (socket) => {
         room.commissioner = null;
       }
       
+      // If the leaving player was the current player whose turn it was, handle timeout
+      if (room.draftState.currentPlayer === name && room.draftState.started && !room.draftState.finished) {
+        // Clear the timeout and advance to next player
+        if (room.turnTimeoutId) {
+          clearTimeout(room.turnTimeoutId);
+          room.turnTimeoutId = null;
+        }
+        advanceToNextPlayer(code);
+      }
+      
       emitRoomState(code); // Notify all clients that player left
     }
   });
 
   socket.on("end_draft", ({ code }) => {
-    if (rooms[code]) {
+    const room = rooms[code];
+    if (room) {
+      // Clear any active timeout
+      if (room.turnTimeoutId) {
+        clearTimeout(room.turnTimeoutId);
+        room.turnTimeoutId = null;
+      }
+      
       io.to(code).emit("draft_ended");
       delete rooms[code];
     }

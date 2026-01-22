@@ -110,6 +110,17 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
               </span>
               <span className="font-bold">{settings.numRounds}</span>
             </div>
+
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <span className="flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Timeout Punishment
+              </span>
+              <span className="font-bold capitalize">
+                {settings.timeoutPunishment === 'none' ? 'None' : 
+                 settings.timeoutPunishment === 'autodraft' ? 'Autodraft' : 'Mock'}
+              </span>
+            </div>
           </div>
 
           <div className="mt-6 text-center">
@@ -289,6 +300,51 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
             />
             <div className="text-center text-sm text-gray-500 mt-1">
               {localSettings.numRounds} rounds
+            </div>
+          </div>
+
+          {/* Timeout Punishment */}
+          <div>
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
+              <Clock className="w-4 h-4" />
+              Timeout Punishment
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setLocalSettings({...localSettings, timeoutPunishment: 'none'})}
+                className={`py-3 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.timeoutPunishment === 'none'
+                    ? 'bg-gray-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                None
+              </button>
+              <button
+                onClick={() => setLocalSettings({...localSettings, timeoutPunishment: 'autodraft'})}
+                className={`py-3 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.timeoutPunishment === 'autodraft'
+                    ? 'bg-red-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                Autodraft
+              </button>
+              <button
+                onClick={() => setLocalSettings({...localSettings, timeoutPunishment: 'mock'})}
+                className={`py-3 px-4 rounded-lg text-sm font-medium transition-colors ${
+                  localSettings.timeoutPunishment === 'mock'
+                    ? 'bg-yellow-500 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                Mock
+              </button>
+            </div>
+            <div className="mt-2 text-xs text-gray-600">
+              <p><strong>None:</strong> Timer resets without penalty</p>
+              <p><strong>Autodraft:</strong> Bad sound & auto-pick</p>
+              <p><strong>Mock:</strong> Bad sound every 10s until pick</p>
             </div>
           </div>
         </div>

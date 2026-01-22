@@ -3,6 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import PlayerSticker from "./PlayerSticker";
 import SplashScreen from "./SplashScreen";
 import chimeSound from "../assets/chime.mp3";
+// Import bad sound files
+import failSound1 from "../assets/bad/Fail Sound Effect.mp3";
+import failSound2 from "../assets/bad/Fail! (sound effect).mp3";
+import failSound3 from "../assets/bad/How many times do we have to teach you this lesson old man green screen.mp3";
+import failSound4 from "../assets/bad/Oh Brother, this guy stinks!.mp3";
 
 const defaultTeamColors = [
   '#3B82F6', // Blue
@@ -30,6 +35,7 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
   const [showSplash, setShowSplash] = useState(false);
   const [lastPickCount, setLastPickCount] = useState(0);
   const audioRef = useRef(null);
+  const badAudioRef = useRef(null);
 
   // Initialize audio
   useEffect(() => {
@@ -43,6 +49,36 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
       }
     };
   }, []);
+
+  // Function to play random bad sound
+  const playRandomBadSound = () => {
+    const badSounds = [failSound1, failSound2, failSound3, failSound4];
+    const randomSound = badSounds[Math.floor(Math.random() * badSounds.length)];
+    
+    if (badAudioRef.current) {
+      // Stop any currently playing bad sound
+      badAudioRef.current.pause();
+    }
+    
+    badAudioRef.current = new Audio(randomSound);
+    badAudioRef.current.preload = 'auto';
+    badAudioRef.current.play().catch(console.error);
+  };
+
+  // Listen for player timeout events from server
+  useEffect(() => {
+    const handlePlayerTimeout = (event) => {
+      if (event.detail && event.detail.punishment === 'mock') {
+        playRandomBadSound();
+      }
+    };
+
+    window.addEventListener('player_timeout', handlePlayerTimeout);
+
+    return () => {
+      window.removeEventListener('player_timeout', handlePlayerTimeout);
+    };
+  }, [playRandomBadSound]);
 
   // Detect new picks and show splash screen
   useEffect(() => {
@@ -109,6 +145,26 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
     }
   }, [currentPick, started, finished]);
 
+  // State for mock punishment interval
+  const [mockIntervalId, setMockIntervalId] = useState(null);
+  
+  // Clear mock interval when current player changes or draft finishes
+  useEffect(() => {
+    if (mockIntervalId) {
+      clearInterval(mockIntervalId);
+      setMockIntervalId(null);
+    }
+  }, [currentPlayer, finished]); // Clear interval when current player changes or draft finishes
+
+  // Cleanup mock interval on unmount
+  useEffect(() => {
+    return () => {
+      if (mockIntervalId) {
+        clearInterval(mockIntervalId);
+      }
+    };
+  }, []);
+
   // Countdown timer effect - modified to pause during splash screen
   useEffect(() => {
     if (started && !finished && currentPlayer && !isTimerPaused && timePerPick > 0) {
@@ -116,7 +172,27 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
       const timer = setInterval(() => {
         setTimeLeft(prev => {
           if (prev <= 1) {
-            return timePerPick; // Reset when time runs out
+            // Timer ran out - apply punishment based on settings
+            const timeoutPunishment = draftSettings.timeoutPunishment || 'none';
+            
+            if (timeoutPunishment === 'none') {
+              return timePerPick; // Reset without penalty
+            } else if (timeoutPunishment === 'autodraft') {
+              // Play bad sound and auto-draft (this would be handled by server)
+              playRandomBadSound();
+              return timePerPick; // Reset after playing sound
+            } else if (timeoutPunishment === 'mock') {
+              // Start playing bad sound every 10 seconds until pick is made
+              if (!mockIntervalId) {
+                const interval = setInterval(() => {
+                  playRandomBadSound();
+                }, 10000); // Every 10 seconds
+                setMockIntervalId(interval);
+              }
+              playRandomBadSound(); // Play immediately when timer runs out
+              return timePerPick; // Reset timer but keep playing sounds every 10s
+            }
+            return timePerPick; // Default behavior
           }
           return prev - 1;
         });
@@ -126,7 +202,7 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {} }) => 
     } else if (timePerPick === 0) {
       setTimeLeft(0); // Set to 0 for no limit
     }
-  }, [currentPick, started, finished, currentPlayer, timePerPick, isTimerPaused]);
+  }, [currentPick, started, finished, currentPlayer, timePerPick, isTimerPaused, draftSettings.timeoutPunishment, playRandomBadSound, mockIntervalId]);
 
   // Create a grid structure with proper visual snake draft pattern
   const createDraftGrid = () => {
