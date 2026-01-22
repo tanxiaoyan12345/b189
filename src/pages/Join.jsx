@@ -34,7 +34,8 @@ export default function Join() {
     timePerPick: 90,
     draftOrder: 'random',
     numRounds: 16,
-    draftStarted: false
+    draftStarted: false,
+    timeoutPunishment: 'none'
   });
   const [draftState, setDraftState] = useState({
     started: false,
@@ -393,6 +394,17 @@ export default function Join() {
     socket.on("draft_ended", () => {
       alert("The host has ended the draft.");
       handleLeave();
+    });
+
+    socket.on("player_timeout", ({ player, punishment }) => {
+      // Handle player timeout event from server
+      if (punishment === 'mock' && player === name) {
+        // If it's this player who timed out with mock punishment, play bad sound
+        // We'll broadcast an event to child components or use a callback
+        if (window.dispatchEvent) {
+          window.dispatchEvent(new CustomEvent('player_timeout', { detail: { punishment } }));
+        }
+      }
     });
 
     socket.on("draft_image_received", ({ imageData }) => {
