@@ -1,0 +1,12 @@
+node_modules/
+.git/
+.gitignore
+*.log
+dist/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

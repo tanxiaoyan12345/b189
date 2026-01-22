@@ -1,0 +1,35 @@
+# Node modules (for Node.js projects)
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Editor directories and files
+.vscode/
+.idea/
+
+# Environment files
+.env
+.env.local
+
+# Dependency directories
+dist/
+build/
+
+# Compiled files
+*.class
+*.pyc
+*.o
+*.out
+
+# Coverage reports
+coverage/
+
+# Temporary files
+*.tmp
+*.swp
